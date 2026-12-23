@@ -1,0 +1,1897 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Programa de Reconocimiento de áreas</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#152033',
+                            950: '#0b1120'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+        body { background-color: #0f172a; color: #f8fafc; }
+        .fade-in { animation: fadeIn 0.25s ease-in-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col selection:bg-emerald-500/30 selection:text-emerald-200">
+
+    <!-- Contenedor de Notificaciones Toast -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Modal de Confirmación Personalizado -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl fade-in">
+            <h3 id="confirm-title" class="text-lg font-bold text-white mb-2">Confirmar acción</h3>
+            <p id="confirm-message" class="text-slate-300 text-sm mb-6">¿Está seguro de realizar esta acción?</p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel-btn" class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm font-medium transition">
+                    Cancelar
+                </button>
+                <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-medium transition">
+                    Confirmar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- PANTALLA DE LOGIN (AUTENTICACIÓN)          -->
+    <!-- ========================================== -->
+    <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800">
+        <div class="w-full max-w-md bg-slate-800/90 backdrop-blur-md border border-slate-700/80 rounded-3xl shadow-2xl p-6 sm:p-8 fade-in">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 mb-4 shadow-inner">
+                    <svg class="w-9 h-9 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 11l3 3L22 4"></path>
+                        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                    </svg>
+                </div>
+                <h1 class="text-2xl font-extrabold text-white tracking-tight">Programa de Reconocimiento de áreas</h1>
+            </div>
+
+            <form id="login-form" class="space-y-5">
+                <div>
+                    <label for="login-username" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">Usuario</label>
+                    <input type="text" id="login-username" required autocomplete="username"
+                        placeholder="Ingrese su usuario"
+                        class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition">
+                </div>
+                <div>
+                    <label for="login-password" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">Contraseña</label>
+                    <input type="password" id="login-password" required autocomplete="current-password"
+                        placeholder="••••••••"
+                        class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition">
+                </div>
+
+                <div id="login-error" class="hidden rounded-xl bg-rose-500/10 border border-rose-500/40 p-3 text-rose-300 text-xs font-medium">
+                    Usuario o contraseña incorrectos.
+                </div>
+
+                <button type="submit"
+                    class="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-semibold shadow-lg shadow-emerald-900/30 transition flex items-center justify-center gap-2">
+                    <span>Iniciar Sesión</span>
+                    <span>→</span>
+                </button>
+            </form>
+
+            <div class="mt-6 pt-5 border-t border-slate-700/70 flex flex-col gap-2.5 text-center">
+                <button type="button" onclick="openAuthModal('forgot-modal')"
+                    class="text-xs text-slate-400 hover:text-amber-300 transition underline underline-offset-4">
+                    ¿Olvidaste tu contraseña? Solicitar clave temporal
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Olvidé mi Contraseña -->
+    <div id="forgot-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2"><span>🔑</span> Recuperar Contraseña</h3>
+                <button type="button" onclick="closeAuthModal('forgot-modal')" class="text-slate-400 hover:text-white text-sm">✕</button>
+            </div>
+            <p class="text-xs text-slate-400 mb-4">Ingresa tu nombre de usuario. Se enviará una solicitud al <strong>Superadmin (ccortes)</strong> para que te asigne una clave temporal.</p>
+            <form id="forgot-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Nombre de usuario *</label>
+                    <input type="text" id="forgot-username" required placeholder="Ej: jperez"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeAuthModal('forgot-modal')"
+                        class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold transition">Cancelar</button>
+                    <button type="submit"
+                        class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition">Enviar Solicitud</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Cambio Obligatorio de Clave Temporal -->
+    <div id="force-change-password-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/90 backdrop-blur-sm p-4">
+        <div class="bg-slate-800 border border-amber-500/50 rounded-2xl max-w-md w-full p-6 shadow-2xl fade-in">
+            <h3 class="text-lg font-bold text-amber-400 flex items-center gap-2 mb-2"><span>⚠️</span> Actualiza tu Contraseña</h3>
+            <p class="text-xs text-slate-300 mb-4">Ingresaste con una <strong>clave temporal</strong> otorgada por el Superadmin. Por seguridad, debes definir una nueva contraseña para continuar.</p>
+            <form id="force-change-password-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Nueva contraseña *</label>
+                    <input type="password" id="new-personal-password" required minlength="4" placeholder="Nueva contraseña"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Confirmar nueva contraseña *</label>
+                    <input type="password" id="confirm-personal-password" required minlength="4" placeholder="Repita la contraseña"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <button type="submit"
+                    class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold transition">
+                    Guardar Nueva Contraseña y Continuar
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- APLICACIÓN PRINCIPAL                       -->
+    <!-- ========================================== -->
+    <div id="app-screen" class="hidden min-h-screen flex flex-col">
+        <!-- Barra Superior de Navegación -->
+        <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 shadow-lg">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between py-3 gap-3">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
+                                <svg class="w-6 h-6 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M9 11l3 3L22 4"></path>
+                                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                                </svg>
+                            </div>
+                            <div>
+                                <h1 class="text-base sm:text-lg font-bold text-white leading-tight">Programa de Reconocimiento de áreas</h1>
+                            </div>
+                        </div>
+                        <button onclick="logout()" class="sm:hidden p-2 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-300 hover:text-rose-400 text-xs font-medium transition border border-slate-700">
+                            Salir 🚪
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-3">
+                        <nav class="flex flex-wrap bg-slate-950 p-1 rounded-xl border border-slate-800 gap-1">
+                            <button id="tab-btn-ingreso" onclick="switchTab('ingreso')"
+                                class="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 bg-emerald-600 text-white shadow">
+                                <span>📝</span>
+                                <span>Ingreso de Datos</span>
+                            </button>
+                            <button id="tab-btn-lugares" onclick="switchTab('lugares')"
+                                class="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 text-slate-400 hover:text-white">
+                                <span>📍</span>
+                                <span>Lugares / Programa</span>
+                            </button>
+                            <button id="tab-btn-admin" onclick="switchTab('admin')"
+                                class="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 text-slate-400 hover:text-white">
+                                <span>📊</span>
+                                <span>Informe</span>
+                            </button>
+                            <button id="tab-btn-usuarios" onclick="switchTab('usuarios')"
+                                class="hidden px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 text-slate-400 hover:text-white">
+                                <span>🔐</span>
+                                <span>Usuarios y Permisos</span>
+                            </button>
+                        </nav>
+
+                        <div class="hidden sm:flex items-center gap-3 pl-3 border-l border-slate-800">
+                            <div class="text-right">
+                                <div id="current-user-name" class="text-xs font-bold text-white">ccortes</div>
+                                <div id="current-user-role" class="text-[10px] font-semibold uppercase tracking-wider text-amber-400">SUPERADMIN</div>
+                            </div>
+                            <button onclick="logout()" title="Cerrar Sesión"
+                                class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 border border-slate-700 hover:border-rose-500/40 text-xs font-semibold transition flex items-center gap-1.5">
+                                <span>Salir</span>
+                                <span>🚪</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Contenido Principal -->
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+            <!-- PESTAÑA 1: INGRESO DE DATOS -->
+            <section id="tab-ingreso" class="space-y-6 fade-in">
+                <div class="bg-slate-800/70 border border-slate-700/80 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-base font-bold text-white flex items-center gap-2">
+                            <span>📋</span> Registro de Reconocimiento en Terreno
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-0.5">
+                            Ingrese los datos correspondientes al programa de las áreas Mina, Bronces, Tórtolas, Ermita o STP.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div id="ingreso-readonly-badge" class="hidden px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold">
+                            👁️ Modo solo visualización (Jefatura)
+                        </div>
+                        <button onclick="exportToCSV()"
+                            class="px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-xs font-semibold transition flex items-center gap-1.5">
+                            <span>📥</span> Exportar CSV
+                        </button>
+                        <label id="csv-import-label" class="cursor-pointer px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 text-xs font-semibold transition flex items-center gap-1.5">
+                            <span>📤</span> Importar CSV
+                            <input type="file" id="csv-import-input" accept=".csv" class="hidden" onchange="importFromCSV(event)">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Formulario de Ingreso / Edición -->
+                <div id="record-form-card" class="bg-slate-800 border border-slate-700 rounded-2xl p-5 sm:p-6 shadow-xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 id="form-title" class="text-sm font-bold text-white flex items-center gap-2">
+                            <span>➕</span> Nuevo Registro
+                        </h3>
+                        <button type="button" id="cancel-edit-btn" onclick="resetForm()" class="hidden text-xs text-slate-400 hover:text-white underline">
+                            Cancelar edición
+                        </button>
+                    </div>
+
+                    <form id="record-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <input type="hidden" id="edit-record-id">
+
+                        <div>
+                            <label for="input-area" class="block text-xs font-semibold text-slate-300 mb-1.5">Área / Brigada *</label>
+                            <select id="input-area" required onchange="renderMultiPlacesChecklist()"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="Mina">⛏️ Mina</option>
+                                <option value="Bronces">🏗️ Bronces</option>
+                                <option value="Tórtolas">💧 Tórtolas</option>
+                                <option value="Ermita">⛰️ Ermita</option>
+                                <option value="STP">🏭 STP</option>
+                            </select>
+                        </div>
+
+                        <div id="single-place-container" class="hidden sm:col-span-2 lg:col-span-2">
+                            <label for="input-lugar" class="block text-xs font-semibold text-slate-300 mb-1.5">Lugar específico a revisar *</label>
+                            <input type="text" id="input-lugar"
+                                placeholder="Ej: Subestación Eléctrica 2, Botadero Norte..."
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+
+                        <div>
+                            <label for="input-anio" class="block text-xs font-semibold text-slate-300 mb-1.5">Año *</label>
+                            <select id="input-anio" required
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="2025">2025</option>
+                                <option value="2026" selected>2026</option>
+                                <option value="2027">2027</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="input-mes" class="block text-xs font-semibold text-slate-300 mb-1.5">Mes de ejecución *</label>
+                            <select id="input-mes" required
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="Enero">Enero</option>
+                                <option value="Febrero">Febrero</option>
+                                <option value="Marzo">Marzo</option>
+                                <option value="Abril">Abril</option>
+                                <option value="Mayo">Mayo</option>
+                                <option value="Junio">Junio</option>
+                                <option value="Julio">Julio</option>
+                                <option value="Agosto">Agosto</option>
+                                <option value="Septiembre">Septiembre</option>
+                                <option value="Octubre">Octubre</option>
+                                <option value="Noviembre">Noviembre</option>
+                                <option value="Diciembre">Diciembre</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="input-fecha" class="block text-xs font-semibold text-slate-300 mb-1.5">Fecha ejecución (opcional)</label>
+                            <input type="date" id="input-fecha"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+
+                        <div>
+                            <label for="input-turno" class="block text-xs font-semibold text-slate-300 mb-1.5">Turno *</label>
+                            <select id="input-turno" required onchange="updateShiftLabel()"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="A">Turno A</option>
+                                <option value="B">Turno B</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="input-grupo" class="block text-xs font-semibold text-slate-300 mb-1.5">Grupo de turno *</label>
+                            <select id="input-grupo" required onchange="updateShiftLabel()"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="1">Grupo 1</option>
+                                <option value="2">Grupo 2</option>
+                            </select>
+                        </div>
+
+                        <div class="flex flex-col justify-end">
+                            <div class="px-3.5 py-2.5 rounded-xl bg-slate-900/80 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-2 h-[42px]" id="shift-preview-badge">
+                                <span>🔄</span> Grupo A1 (Turno A)
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="input-estado" class="block text-xs font-semibold text-slate-300 mb-1.5">Estado *</label>
+                            <select id="input-estado" required
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="Realizado">✅ Realizado</option>
+                                <option value="No Realizado">❌ No Realizado</option>
+                                <option value="Pendiente">⏳ Pendiente</option>
+                            </select>
+                        </div>
+
+                        <!-- Selección Múltiple de Lugares -->
+                        <div id="multi-place-container" class="sm:col-span-2 lg:col-span-4 bg-slate-900/70 border border-slate-700 rounded-2xl p-4 space-y-3">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div>
+                                    <label class="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                                        <span>📍</span> Seleccione uno o más lugares a reconocer en este día
+                                    </label>
+                                    <p id="multi-place-subtitle" class="text-[11px] text-slate-400 mt-0.5">
+                                        Mostrando lugares del catálogo para el área seleccionada.
+                                    </p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span id="selected-places-count" class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold">
+                                        0 seleccionados
+                                    </span>
+                                    <button type="button" onclick="toggleAllPlaceCheckboxes(true)"
+                                        class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] font-semibold transition">
+                                        Seleccionar visibles
+                                    </button>
+                                    <button type="button" onclick="toggleAllPlaceCheckboxes(false)"
+                                        class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-slate-200 border border-slate-700 text-[11px] font-semibold transition">
+                                        Limpiar
+                                    </button>
+                                    <button type="button" id="toggle-places-panel-btn" onclick="togglePlacesPanel()"
+                                        class="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-[11px] font-semibold transition">
+                                        🔼 Contraer
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div id="multi-places-collapsible" class="space-y-3">
+                                <div class="relative">
+                                    <input type="text" id="multi-places-search" oninput="filterMultiPlacesList()"
+                                        placeholder="🔍 Filtrar lugar por nombre o descripción..."
+                                        class="w-full px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+
+                                <div id="multi-places-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-60 overflow-y-auto pr-1"></div>
+
+                                <div class="pt-2 border-t border-slate-700/70">
+                                    <label for="input-extra-place" class="block text-[11px] font-semibold text-slate-300 mb-1">
+                                        Otro lugar adicional / puntual (opcional si no está en la lista)
+                                    </label>
+                                    <input type="text" id="input-extra-place" placeholder="Ej: Sector emergencia temporal..."
+                                        class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="sm:col-span-2 lg:col-span-4">
+                            <label for="input-obs" class="block text-xs font-semibold text-slate-300 mb-1.5">Observaciones (opcional)</label>
+                            <input type="text" id="input-obs" placeholder="Novedades, hallazgos o motivo de no realización..."
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+
+                        <div class="sm:col-span-2 lg:col-span-4 flex justify-end pt-2">
+                            <button type="submit" id="submit-record-btn"
+                                class="w-full sm:w-auto px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white text-sm font-bold shadow-lg shadow-emerald-900/30 transition flex items-center justify-center gap-2">
+                                <span>💾</span>
+                                <span>Guardar Registro(s)</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Tabla de Registros Recientes con Paginación -->
+                <div class="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden shadow-xl">
+                    <div class="p-4 sm:p-5 border-b border-slate-700 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div class="flex items-center gap-2">
+                            <h3 class="text-sm font-bold text-white uppercase tracking-wider">Registros Ingresados</h3>
+                            <span id="records-count-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-700 text-slate-200">0</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                            <select id="filter-table-area" onchange="renderRecordsTable()"
+                                class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                                <option value="Todas">Todas las Áreas</option>
+                                <option value="Mina">Mina</option>
+                                <option value="Bronces">Bronces</option>
+                                <option value="Tórtolas">Tórtolas</option>
+                                <option value="Ermita">Ermita</option>
+                                <option value="STP">STP</option>
+                            </select>
+                            <select id="filter-table-mes" onchange="renderRecordsTable()"
+                                class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                                <option value="Todos">Todos los Meses</option>
+                                <option value="Enero">Enero</option>
+                                <option value="Febrero">Febrero</option>
+                                <option value="Marzo">Marzo</option>
+                                <option value="Abril">Abril</option>
+                                <option value="Mayo">Mayo</option>
+                                <option value="Junio">Junio</option>
+                                <option value="Julio">Julio</option>
+                                <option value="Agosto">Agosto</option>
+                                <option value="Septiembre">Septiembre</option>
+                                <option value="Octubre">Octubre</option>
+                                <option value="Noviembre">Noviembre</option>
+                                <option value="Diciembre">Diciembre</option>
+                            </select>
+                            <select id="filter-table-estado" onchange="renderRecordsTable()"
+                                class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                                <option value="Todos">Todos los Estados</option>
+                                <option value="Realizado">✅ Realizado</option>
+                                <option value="No Realizado">❌ No Realizado</option>
+                                <option value="Pendiente">⏳ Pendiente</option>
+                            </select>
+                            <input type="text" id="filter-table-search" oninput="renderRecordsTable()" placeholder="Buscar lugar..."
+                                class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-900/70 text-slate-400 text-[11px] uppercase tracking-wider border-b border-slate-700">
+                                    <th class="py-3.5 px-4 font-semibold">Área / Brigada</th>
+                                    <th class="py-3.5 px-4 font-semibold">Lugar Específico</th>
+                                    <th class="py-3.5 px-4 font-semibold">Período</th>
+                                    <th class="py-3.5 px-4 font-semibold">Turno y Grupo</th>
+                                    <th class="py-3.5 px-4 font-semibold">Estado</th>
+                                    <th class="py-3.5 px-4 font-semibold text-right">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="records-table-body" class="divide-y divide-slate-700/60 text-sm"></tbody>
+                        </table>
+                    </div>
+
+                    <div id="records-pagination" class="hidden px-4 py-3 border-t border-slate-700/70 bg-slate-900/40 flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <div id="pagination-info" class="text-xs text-slate-400">Mostrando 0 - 0 de 0 registros</div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="page-prev-btn" onclick="changeRecordsPage(-1)"
+                                class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-xs font-semibold transition">
+                                ← Anterior
+                            </button>
+                            <span id="pagination-current" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-emerald-400">
+                                Página 1 de 1
+                            </span>
+                            <button type="button" id="page-next-btn" onclick="changeRecordsPage(1)"
+                                class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-xs font-semibold transition">
+                                Siguiente →
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="table-empty-state" class="hidden py-12 text-center">
+                        <div class="text-4xl mb-3">📭</div>
+                        <p class="text-slate-300 font-semibold text-sm">No hay registros para mostrar</p>
+                        <p class="text-slate-500 text-xs mt-1">Comienza agregando un nuevo registro en el formulario superior.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PESTAÑA 2: LUGARES / PROGRAMA -->
+            <section id="tab-lugares" class="hidden space-y-6 fade-in">
+                <div class="bg-slate-800/70 border border-slate-700/80 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-base font-bold text-white flex items-center gap-2">
+                            <span>📍</span> Catálogo de Lugares / Programa
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-0.5">
+                            Administre los lugares específicos asignados a Mina, Bronces, Tórtolas, Ermita y STP.
+                        </p>
+                    </div>
+                    <div id="places-readonly-badge" class="hidden px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold">
+                        👁️ Modo solo visualización
+                    </div>
+                </div>
+
+                <div id="place-form-card" class="bg-slate-800 border border-slate-700 rounded-2xl p-5 sm:p-6 shadow-xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 id="place-form-title" class="text-sm font-bold text-white flex items-center gap-2">
+                            <span>➕</span> Agregar Nuevo Lugar al Programa
+                        </h3>
+                        <button type="button" id="cancel-place-edit-btn" onclick="resetPlaceForm()" class="hidden text-xs text-slate-400 hover:text-white underline">
+                            Cancelar edición
+                        </button>
+                    </div>
+                    <form id="place-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <input type="hidden" id="edit-place-id">
+                        <div>
+                            <label for="place-area" class="block text-xs font-semibold text-slate-300 mb-1.5">Área / Brigada *</label>
+                            <select id="place-area" required
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="Mina">⛏️ Mina</option>
+                                <option value="Bronces">🏗️ Bronces</option>
+                                <option value="Tórtolas">💧 Tórtolas</option>
+                                <option value="Ermita">⛰️ Ermita</option>
+                                <option value="STP">🏭 STP</option>
+                            </select>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label for="place-name" class="block text-xs font-semibold text-slate-300 mb-1.5">Nombre del Lugar Específico *</label>
+                            <input type="text" id="place-name" required placeholder="Ej: Estación de Bombeo Principal"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <div>
+                            <label for="place-meta" class="block text-xs font-semibold text-slate-300 mb-1.5">Meta Mensual</label>
+                            <input type="number" id="place-meta" min="1" value="1"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <div class="sm:col-span-2 lg:col-span-4">
+                            <label for="place-desc" class="block text-xs font-semibold text-slate-300 mb-1.5">Descripción / Notas (opcional)</label>
+                            <input type="text" id="place-desc" placeholder="Detalles o puntos clave de inspección..."
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <div class="sm:col-span-2 lg:col-span-4 flex justify-end pt-2">
+                            <button type="submit" id="submit-place-btn"
+                                class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold shadow-lg shadow-emerald-900/30 transition flex items-center gap-2">
+                                <span>💾</span> <span>Guardar Lugar</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden shadow-xl">
+                    <div class="p-4 sm:p-5 border-b border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-center gap-2">
+                            <h3 class="text-sm font-bold text-white uppercase tracking-wider">Lugares Registrados</h3>
+                            <span id="places-count-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-700 text-slate-200">0</span>
+                        </div>
+                        <select id="filter-places-area" onchange="renderPlacesCatalogTable()"
+                            class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                            <option value="Todas">Todas las Áreas</option>
+                            <option value="Mina">Mina</option>
+                            <option value="Bronces">Bronces</option>
+                            <option value="Tórtolas">Tórtolas</option>
+                            <option value="Ermita">Ermita</option>
+                            <option value="STP">STP</option>
+                        </select>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-900/70 text-slate-400 text-[11px] uppercase tracking-wider border-b border-slate-700">
+                                    <th class="py-3 px-4 font-semibold">Área / Brigada</th>
+                                    <th class="py-3 px-4 font-semibold">Lugar Específico</th>
+                                    <th class="py-3 px-4 font-semibold text-center">Meta Mensual</th>
+                                    <th class="py-3 px-4 font-semibold">Descripción</th>
+                                    <th class="py-3 px-4 font-semibold text-right">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="places-table-body" class="divide-y divide-slate-700/60 text-sm"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PESTAÑA 3: INFORME -->
+            <section id="tab-admin" class="hidden space-y-6 fade-in">
+                <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-bold text-white flex items-center gap-2">
+                                <span>📊</span> Informe de Cumplimiento
+                            </h2>
+                            <p class="text-xs text-slate-400">Filtra por año, brigada y meses específicos para actualizar los indicadores y gráficos.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <div class="flex items-center gap-2">
+                                <label for="admin-filter-year" class="text-xs font-semibold text-slate-300">Año:</label>
+                                <select id="admin-filter-year" onchange="updateAdminDashboard()"
+                                    class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <option value="2025">2025</option>
+                                    <option value="2026" selected>2026</option>
+                                    <option value="2027">2027</option>
+                                    <option value="Todos">Todos</option>
+                                </select>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <label for="admin-filter-area" class="text-xs font-semibold text-slate-300">Área / Brigada:</label>
+                                <select id="admin-filter-area" onchange="updateAdminDashboard()"
+                                    class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <option value="Todas">Todas las Brigadas</option>
+                                    <option value="Mina">⛏️ Mina</option>
+                                    <option value="Bronces">🏗️ Bronces</option>
+                                    <option value="Tórtolas">💧 Tórtolas</option>
+                                    <option value="Ermita">⛰️ Ermita</option>
+                                    <option value="STP">🏭 STP</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-700/70">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                            <span class="text-xs font-semibold text-slate-300 uppercase tracking-wider">Meses a visualizar:</span>
+                            <div class="flex gap-2">
+                                <button onclick="selectAllMonths(true)" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold transition">
+                                    Todo el año
+                                </button>
+                                <button onclick="selectAllMonths(false)" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 text-[11px] font-semibold transition">
+                                    Limpiar
+                                </button>
+                            </div>
+                        </div>
+                        <div id="admin-months-selector" class="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-12 gap-1.5"></div>
+                    </div>
+                </div>
+
+                <!-- Tarjetas KPI -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 sm:p-5 shadow-lg">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Programados</span>
+                            <span class="text-lg">📋</span>
+                        </div>
+                        <div id="kpi-total" class="text-2xl sm:text-3xl font-extrabold text-white">0</div>
+                        <div class="text-[11px] text-slate-400 mt-1">Registros en selección</div>
+                    </div>
+                    <div class="bg-slate-800 border border-emerald-500/30 rounded-2xl p-4 sm:p-5 shadow-lg">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-emerald-400 uppercase tracking-wider">Realizados</span>
+                            <span class="text-lg">✅</span>
+                        </div>
+                        <div id="kpi-realizados" class="text-2xl sm:text-3xl font-extrabold text-emerald-400">0</div>
+                        <div class="text-[11px] text-emerald-300/70 mt-1">Reconocimientos ejecutados</div>
+                    </div>
+                    <div class="bg-slate-800 border border-rose-500/30 rounded-2xl p-4 sm:p-5 shadow-lg">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-rose-400 uppercase tracking-wider">No Realizados</span>
+                            <span class="text-lg">❌</span>
+                        </div>
+                        <div id="kpi-no-realizados" class="text-2xl sm:text-3xl font-extrabold text-rose-400">0</div>
+                        <div id="kpi-pendientes-text" class="text-[11px] text-amber-400 mt-1">0 pendientes</div>
+                    </div>
+                    <div class="bg-slate-800 border border-sky-500/30 rounded-2xl p-4 sm:p-5 shadow-lg">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-sky-400 uppercase tracking-wider">% Cumplimiento</span>
+                            <span class="text-lg">🎯</span>
+                        </div>
+                        <div id="kpi-cumplimiento" class="text-2xl sm:text-3xl font-extrabold text-sky-400">0%</div>
+                        <div class="w-full bg-slate-900 rounded-full h-1.5 mt-2 overflow-hidden">
+                            <div id="kpi-progress-bar" class="bg-emerald-500 h-1.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Gráficos -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5 shadow-xl lg:col-span-2">
+                        <div class="mb-4">
+                            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                <span>📅</span> Cumplimiento Mensual (Realizados vs No Realizados)
+                            </h3>
+                            <p class="text-xs text-slate-400">Visualización según los meses y filtros seleccionados</p>
+                        </div>
+                        <div class="relative h-72 w-full">
+                            <canvas id="chart-mensual"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5 shadow-xl">
+                        <div class="mb-4">
+                            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                <span>🔄</span> Cumplimiento por Turno y Grupo
+                            </h3>
+                            <p class="text-xs text-slate-400">Comparativa de grupos rotativos A1, A2, B1 y B2</p>
+                        </div>
+                        <div class="relative h-72 w-full">
+                            <canvas id="chart-turnos"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5 shadow-xl">
+                        <div class="mb-4">
+                            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                <span>🏭</span> Distribución por Brigada / Área
+                            </h3>
+                            <p class="text-xs text-slate-400">Participación total de Mina, Bronces, Tórtolas, Ermita y STP</p>
+                        </div>
+                        <div class="relative h-72 w-full flex items-center justify-center">
+                            <canvas id="chart-areas"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Matriz -->
+                <div class="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden shadow-xl">
+                    <div class="p-4 sm:p-5 border-b border-slate-700">
+                        <h3 class="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                            <span>📑</span> Matriz de Cumplimiento por Mes y Turno
+                        </h3>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-slate-900/70 text-slate-400 uppercase tracking-wider border-b border-slate-700">
+                                    <th class="py-3 px-4 font-semibold">Mes</th>
+                                    <th class="py-3 px-4 font-semibold text-center">A1</th>
+                                    <th class="py-3 px-4 font-semibold text-center">A2</th>
+                                    <th class="py-3 px-4 font-semibold text-center">B1</th>
+                                    <th class="py-3 px-4 font-semibold text-center">B2</th>
+                                    <th class="py-3 px-4 font-semibold text-center">Total</th>
+                                    <th class="py-3 px-4 font-semibold text-right">% Cumplimiento</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-summary-table-body" class="divide-y divide-slate-700/60"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PESTAÑA 4: USUARIOS Y PERMISOS (SUPERADMIN) -->
+            <section id="tab-usuarios" class="hidden space-y-6 fade-in">
+                <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5 sm:p-6 shadow-xl">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+                        <div>
+                            <h3 class="text-base font-bold text-white flex items-center gap-2">
+                                <span>🔐</span> Gestión de Usuarios y Permisos por Pestaña
+                            </h3>
+                            <p class="text-xs text-slate-400 mt-0.5">
+                                Administre el acceso a cada pestaña y atienda solicitudes de clave temporal. El rol <strong>Jefatura</strong> tiene acceso de <strong>solo visualización</strong> si se le habilitan otras pestañas.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                        <div class="xl:col-span-2 overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-sm">
+                                <thead>
+                                    <tr class="bg-slate-900/70 text-slate-400 text-[11px] uppercase tracking-wider border-b border-slate-700">
+                                        <th class="py-3 px-4 font-semibold">Usuario</th>
+                                        <th class="py-3 px-4 font-semibold">Rol</th>
+                                        <th class="py-3 px-4 font-semibold">Permisos de Pestañas</th>
+                                        <th class="py-3 px-4 font-semibold text-right">Acciones / Clave</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="users-table-body" class="divide-y divide-slate-700/60"></tbody>
+                            </table>
+                        </div>
+
+                        <div class="bg-slate-900/60 border border-slate-700/80 rounded-2xl p-4">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-3">➕ Crear Nuevo Usuario</h4>
+                            <form id="create-user-form" class="space-y-3">
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nombre de usuario</label>
+                                    <input type="text" id="new-username" required placeholder="Ej: operador2"
+                                        class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-300 mb-1">Contraseña</label>
+                                    <input type="password" id="new-password" required placeholder="Contraseña segura"
+                                        class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-300 mb-1">Rol</label>
+                                    <select id="new-user-role" onchange="handleNewUserRoleChange()"
+                                        class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                        <option value="Operador">👷 Operador</option>
+                                        <option value="Jefatura">👔 Jefatura (Solo visualización)</option>
+                                    </select>
+                                </div>
+                                <div class="space-y-2 pt-2 border-t border-slate-700/60">
+                                    <p class="text-[11px] font-semibold text-slate-300">Acceso a pestañas:</p>
+                                    <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                                        <input type="checkbox" id="new-user-ingreso-access" checked class="rounded bg-slate-800 border-slate-600 text-emerald-500 focus:ring-emerald-500">
+                                        <span>📝 Ingreso de Datos</span>
+                                    </label>
+                                    <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                                        <input type="checkbox" id="new-user-lugares-access" checked class="rounded bg-slate-800 border-slate-600 text-emerald-500 focus:ring-emerald-500">
+                                        <span>📍 Lugares / Programa</span>
+                                    </label>
+                                    <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                                        <input type="checkbox" id="new-user-admin-access" class="rounded bg-slate-800 border-slate-600 text-emerald-500 focus:ring-emerald-500">
+                                        <span>📊 Informe</span>
+                                    </label>
+                                </div>
+                                <button type="submit"
+                                    class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition mt-2">
+                                    Crear Usuario
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="border-t border-slate-800 bg-slate-900/50 py-4 mt-8">
+            <div class="max-w-7xl mx-auto px-4 text-center text-[11px] text-slate-500">
+                Programa de Reconocimiento de áreas · <span id="sync-status-text">Sincronizando...</span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- CONEXIÓN A FIRESTORE EN TIEMPO REAL                          -->
+    <!-- ============================================================ -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'programa-reconocimiento-areas';
+        const firebaseConfig = typeof __firebase_config !== 'undefined'
+            ? JSON.parse(__firebase_config)
+            : {
+                // Reemplaza estos valores por los de tu proyecto en Firebase Console para GitHub Pages
+                apiKey: "TU_API_KEY",
+                authDomain: "TU_PROYECTO.firebaseapp.com",
+                projectId: "TU_PROJECT_ID",
+                storageBucket: "TU_PROYECTO.appspot.com",
+                messagingSenderId: "TU_SENDER_ID",
+                appId: "TU_APP_ID"
+            };
+
+        const setSyncStatus = (text, ok = true) => {
+            const el = document.getElementById('sync-status-text');
+            if (!el) return;
+            el.textContent = text;
+            el.className = ok ? 'text-emerald-400 font-medium' : 'text-amber-400 font-medium';
+        };
+
+        if (firebaseConfig.apiKey && firebaseConfig.apiKey !== "TU_API_KEY") {
+            try {
+                const app = initializeApp(firebaseConfig);
+                const auth = getAuth(app);
+                const db = getFirestore(app);
+
+                const publicCol = (name) => collection(db, 'artifacts', appId, 'public', 'data', name);
+                const publicDoc = (name, id) => doc(db, 'artifacts', appId, 'public', 'data', name, String(id));
+
+                window.cloudAPI = {
+                    enabled: true,
+                    saveUser: (user) => auth.currentUser ? setDoc(publicDoc('users', user.username.toLowerCase()), user) : Promise.resolve(),
+                    deleteUser: (username) => auth.currentUser ? deleteDoc(publicDoc('users', username.toLowerCase())) : Promise.resolve(),
+                    saveRecord: (rec) => auth.currentUser ? setDoc(publicDoc('records', rec.id), rec) : Promise.resolve(),
+                    deleteRecord: (id) => auth.currentUser ? deleteDoc(publicDoc('records', id)) : Promise.resolve(),
+                    savePlace: (place) => auth.currentUser ? setDoc(publicDoc('places', place.id), place) : Promise.resolve(),
+                    deletePlace: (id) => auth.currentUser ? deleteDoc(publicDoc('places', id)) : Promise.resolve()
+                };
+
+                (async () => {
+                    try {
+                        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                            await signInWithCustomToken(auth, __initial_auth_token);
+                        } else {
+                            await signInAnonymously(auth);
+                        }
+                        if (!auth.currentUser) return;
+                        setSyncStatus('🟢 Conectado en tiempo real');
+
+                        onSnapshot(publicCol('users'), (snap) => {
+                            if (snap.empty) {
+                                if (typeof users !== 'undefined') users.forEach(u => window.cloudAPI.saveUser(u));
+                                return;
+                            }
+                            const remoteUsers = [];
+                            snap.forEach(d => remoteUsers.push(d.data()));
+                            if (!remoteUsers.some(u => u.username.toLowerCase() === 'ccortes')) {
+                                const superAdmin = {
+                                    username: 'ccortes',
+                                    password: 'ccortes123',
+                                    role: 'SUPERADMIN',
+                                    canAccessIngreso: true,
+                                    canAccessLugares: true,
+                                    canAccessAdmin: true,
+                                    isDefault: true,
+                                    mustChangePassword: false,
+                                    resetRequested: false
+                                };
+                                remoteUsers.unshift(superAdmin);
+                                window.cloudAPI.saveUser(superAdmin);
+                            }
+                            users = remoteUsers;
+                            if (currentUser) {
+                                const updated = users.find(u => u.username === currentUser.username);
+                                if (updated) currentUser = updated;
+                                if (!document.getElementById('tab-usuarios').classList.contains('hidden')) renderUsersTable();
+                            }
+                        });
+
+                        onSnapshot(publicCol('records'), (snap) => {
+                            const remoteRecords = [];
+                            snap.forEach(d => remoteRecords.push(d.data()));
+                            remoteRecords.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+                            records = remoteRecords;
+                            if (currentUser) {
+                                renderRecordsTable(false);
+                                if (!document.getElementById('tab-admin').classList.contains('hidden')) updateAdminDashboard();
+                            }
+                        });
+
+                        onSnapshot(publicCol('places'), (snap) => {
+                            if (snap.empty) {
+                                if (typeof places !== 'undefined') places.forEach(p => window.cloudAPI.savePlace(p));
+                                return;
+                            }
+                            const remotePlaces = [];
+                            snap.forEach(d => remotePlaces.push(d.data()));
+                            places = remotePlaces;
+                            if (currentUser) {
+                                renderPlacesCatalogTable();
+                                renderMultiPlacesChecklist();
+                            }
+                        });
+                    } catch (authErr) {
+                        console.error('Error autenticando en la nube:', authErr);
+                        setSyncStatus('Modo local (sin conexión a la nube)', false);
+                    }
+                })();
+            } catch (initErr) {
+                console.error('Error iniciando nube:', initErr);
+                setSyncStatus('Modo local (error de configuración)', false);
+            }
+        } else {
+            setSyncStatus('Modo local (configura firebaseConfig para sincronizar)', false);
+        }
+    </script>
+
+    <script>
+        const MONTHS = [
+            'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+            'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+        ];
+        const AREAS = ['Mina', 'Bronces', 'Tórtolas', 'Ermita', 'STP'];
+        const AREA_ICONS = {
+            'Mina': '⛏️',
+            'Bronces': '🏗️',
+            'Tórtolas': '💧',
+            'Ermita': '⛰️',
+            'STP': '🏭'
+        };
+        const STORAGE_KEYS = {
+            USERS: 'pr_users_v1',
+            RECORDS: 'pr_records_v1',
+            PLACES: 'pr_places_v1',
+            SESSION: 'pr_session_v1'
+        };
+
+        let users = [];
+        let records = [];
+        let places = [];
+        let currentUser = null;
+        let selectedMonths = [...MONTHS];
+        let currentRecordsPage = 1;
+        const RECORDS_PER_PAGE = 15;
+        let isPlacesPanelCollapsed = false;
+        let chartMensual = null;
+        let chartTurnos = null;
+        let chartAreas = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initStorage();
+            initMonthButtons();
+            checkSession();
+            updateShiftLabel();
+
+            document.getElementById('login-form').addEventListener('submit', handleLogin);
+            document.getElementById('forgot-form').addEventListener('submit', handleForgotPassword);
+            document.getElementById('force-change-password-form').addEventListener('submit', handleForceChangePassword);
+            document.getElementById('record-form').addEventListener('submit', handleSaveRecord);
+            document.getElementById('place-form').addEventListener('submit', handleSavePlace);
+            document.getElementById('create-user-form').addEventListener('submit', handleCreateUser);
+        });
+
+        function initStorage() {
+            const savedUsers = localStorage.getItem(STORAGE_KEYS.USERS);
+            if (savedUsers) {
+                users = JSON.parse(savedUsers).map(u => {
+                    const isSuper = u.role === 'SUPERADMIN';
+                    const isJefatura = u.role === 'Jefatura';
+                    return {
+                        ...u,
+                        canAccessIngreso: typeof u.canAccessIngreso === 'boolean' ? u.canAccessIngreso : !isJefatura,
+                        canAccessLugares: typeof u.canAccessLugares === 'boolean' ? u.canAccessLugares : !isJefatura,
+                        canAccessAdmin: typeof u.canAccessAdmin === 'boolean' ? u.canAccessAdmin : (isSuper || isJefatura)
+                    };
+                });
+                if (!users.some(u => u.username.toLowerCase() === 'ccortes')) {
+                    users.unshift({
+                        username: 'ccortes',
+                        password: 'ccortes123',
+                        role: 'SUPERADMIN',
+                        canAccessIngreso: true,
+                        canAccessLugares: true,
+                        canAccessAdmin: true,
+                        isDefault: true,
+                        mustChangePassword: false,
+                        resetRequested: false
+                    });
+                }
+            } else {
+                users = [{
+                    username: 'ccortes',
+                    password: 'ccortes123',
+                    role: 'SUPERADMIN',
+                    canAccessIngreso: true,
+                    canAccessLugares: true,
+                    canAccessAdmin: true,
+                    isDefault: true,
+                    mustChangePassword: false,
+                    resetRequested: false
+                }];
+            }
+            localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
+
+            const savedRecords = localStorage.getItem(STORAGE_KEYS.RECORDS);
+            records = savedRecords ? JSON.parse(savedRecords) : [];
+
+            const savedPlaces = localStorage.getItem(STORAGE_KEYS.PLACES);
+            if (savedPlaces) {
+                places = JSON.parse(savedPlaces);
+            } else {
+                places = [
+                    { id: 'PL-M1', area: 'Mina', name: 'Botadero Norte', metaMensual: 1, desc: 'Revisión sector norte y acceso' },
+                    { id: 'PL-M2', area: 'Mina', name: 'Taller de Camiones Mina', metaMensual: 1, desc: 'Inspección redes secas/húmedas' },
+                    { id: 'PL-B1', area: 'Bronces', name: 'Planta Chancado Primario', metaMensual: 1, desc: 'Verificación sistemas supresión' },
+                    { id: 'PL-T1', area: 'Tórtolas', name: 'Tranques de Relaves Tórtolas', metaMensual: 1, desc: 'Sector muro principal' },
+                    { id: 'PL-E1', area: 'Ermita', name: 'Acceso Sector Ermita', metaMensual: 1, desc: 'Control de ruta y garita' },
+                    { id: 'PL-S1', area: 'STP', name: 'Planta de Tratamiento STP', metaMensual: 1, desc: 'Duchas emergencia y lavaojos' }
+                ];
+                localStorage.setItem(STORAGE_KEYS.PLACES, JSON.stringify(places));
+            }
+        }
+
+        function savePlaces() { localStorage.setItem(STORAGE_KEYS.PLACES, JSON.stringify(places)); }
+        function saveUsers() { localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users)); }
+        function saveRecords() { localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(records)); }
+
+        function cloudSaveUser(user) { if (window.cloudAPI?.enabled && user) window.cloudAPI.saveUser(user); }
+        function cloudDeleteUser(username) { if (window.cloudAPI?.enabled && username) window.cloudAPI.deleteUser(username); }
+        function cloudSaveRecord(rec) { if (window.cloudAPI?.enabled && rec) window.cloudAPI.saveRecord(rec); }
+        function cloudDeleteRecord(id) { if (window.cloudAPI?.enabled && id) window.cloudAPI.deleteRecord(id); }
+        function cloudSavePlace(place) { if (window.cloudAPI?.enabled && place) window.cloudAPI.savePlace(place); }
+        function cloudDeletePlace(id) { if (window.cloudAPI?.enabled && id) window.cloudAPI.deletePlace(id); }
+
+        function openAuthModal(id) {
+            const m = document.getElementById(id);
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function closeAuthModal(id) {
+            const m = document.getElementById(id);
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        function handleForgotPassword(e) {
+            e.preventDefault();
+            const username = document.getElementById('forgot-username').value.trim();
+            const user = users.find(u => u.username.toLowerCase() === username.toLowerCase());
+            if (!user) {
+                showToast('No se encontró un usuario con ese nombre', 'error');
+                return;
+            }
+            if (user.role === 'SUPERADMIN') {
+                showToast('El SUPERADMIN no requiere solicitud de clave temporal', 'info');
+                return;
+            }
+            user.resetRequested = true;
+            saveUsers();
+            cloudSaveUser(user);
+            document.getElementById('forgot-form').reset();
+            closeAuthModal('forgot-modal');
+            showToast('Solicitud enviada. El Superadmin (ccortes) te entregará una clave temporal.', 'success');
+        }
+
+        function handleForceChangePassword(e) {
+            e.preventDefault();
+            const p1 = document.getElementById('new-personal-password').value;
+            const p2 = document.getElementById('confirm-personal-password').value;
+            if (p1 !== p2) {
+                showToast('Las contraseñas no coinciden', 'error');
+                return;
+            }
+            const user = users.find(u => u.username === currentUser.username);
+            if (user) {
+                user.password = p1;
+                user.mustChangePassword = false;
+                user.resetRequested = false;
+                currentUser = user;
+                saveUsers();
+                cloudSaveUser(user);
+            }
+            document.getElementById('force-change-password-form').reset();
+            closeAuthModal('force-change-password-modal');
+            showApp();
+            showToast('Contraseña actualizada correctamente', 'success');
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById('login-username').value.trim();
+            const password = document.getElementById('login-password').value;
+            const user = users.find(u => u.username.toLowerCase() === username.toLowerCase() && u.password === password);
+            if (!user) {
+                document.getElementById('login-error').classList.remove('hidden');
+                return;
+            }
+            document.getElementById('login-error').classList.add('hidden');
+            currentUser = user;
+            localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify({ username: user.username }));
+            if (user.mustChangePassword) {
+                openAuthModal('force-change-password-modal');
+                return;
+            }
+            showApp();
+            showToast(`Bienvenido, ${user.username}`, 'success');
+        }
+
+        function checkSession() {
+            const sessionRaw = localStorage.getItem(STORAGE_KEYS.SESSION);
+            if (!sessionRaw) return;
+            try {
+                const session = JSON.parse(sessionRaw);
+                const user = users.find(u => u.username === session.username);
+                if (user) {
+                    currentUser = user;
+                    showApp();
+                } else {
+                    localStorage.removeItem(STORAGE_KEYS.SESSION);
+                }
+            } catch {
+                localStorage.removeItem(STORAGE_KEYS.SESSION);
+            }
+        }
+
+        function logout() {
+            currentUser = null;
+            localStorage.removeItem(STORAGE_KEYS.SESSION);
+            document.getElementById('app-screen').classList.add('hidden');
+            document.getElementById('login-screen').classList.remove('hidden');
+            document.getElementById('login-form').reset();
+            showToast('Sesión cerrada correctamente', 'info');
+        }
+
+        function showApp() {
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('app-screen').classList.remove('hidden');
+
+            const isSuper = currentUser.role === 'SUPERADMIN';
+            const isJefatura = currentUser.role === 'Jefatura';
+            const canIngreso = isSuper || !!currentUser.canAccessIngreso;
+            const canLugares = isSuper || !!currentUser.canAccessLugares;
+            const canAdmin = isSuper || !!currentUser.canAccessAdmin;
+
+            document.getElementById('current-user-name').textContent = currentUser.username;
+            const roleEl = document.getElementById('current-user-role');
+            roleEl.textContent = currentUser.role;
+            roleEl.className = isSuper
+                ? 'text-[10px] font-semibold uppercase tracking-wider text-amber-400'
+                : isJefatura
+                    ? 'text-[10px] font-semibold uppercase tracking-wider text-purple-400'
+                    : 'text-[10px] font-semibold uppercase tracking-wider text-sky-400';
+
+            document.getElementById('tab-btn-ingreso').classList.toggle('hidden', !canIngreso);
+            document.getElementById('tab-btn-lugares').classList.toggle('hidden', !canLugares);
+            document.getElementById('tab-btn-admin').classList.toggle('hidden', !canAdmin);
+            document.getElementById('tab-btn-usuarios').classList.toggle('hidden', !isSuper);
+
+            document.getElementById('record-form-card').classList.toggle('hidden', isJefatura);
+            document.getElementById('csv-import-label').classList.toggle('hidden', isJefatura);
+            document.getElementById('ingreso-readonly-badge').classList.toggle('hidden', !isJefatura);
+
+            const canEditPlaces = !isJefatura && (isSuper || currentUser.canAccessAdmin);
+            document.getElementById('place-form-card').classList.toggle('hidden', !canEditPlaces);
+            document.getElementById('places-readonly-badge').classList.toggle('hidden', canEditPlaces);
+
+            renderMultiPlacesChecklist();
+            renderRecordsTable();
+            renderPlacesCatalogTable();
+
+            if (isJefatura && canAdmin) switchTab('admin');
+            else if (canIngreso) switchTab('ingreso');
+            else if (canAdmin) switchTab('admin');
+            else if (canLugares) switchTab('lugares');
+            else if (isSuper) switchTab('usuarios');
+            else showToast('Tu cuenta aún no tiene pestañas habilitadas por el Superadmin.', 'info');
+        }
+
+        function switchTab(tab) {
+            if (!currentUser) return;
+            const isSuper = currentUser.role === 'SUPERADMIN';
+            const canIngreso = isSuper || !!currentUser.canAccessIngreso;
+            const canLugares = isSuper || !!currentUser.canAccessLugares;
+            const canAdmin = isSuper || !!currentUser.canAccessAdmin;
+
+            if (tab === 'ingreso' && !canIngreso) return showToast('No tienes permisos para acceder a Ingreso de Datos', 'error');
+            if (tab === 'lugares' && !canLugares) return showToast('No tienes permisos para acceder a Lugares / Programa', 'error');
+            if (tab === 'admin' && !canAdmin) return showToast('No tienes permisos para acceder a Informe', 'error');
+            if (tab === 'usuarios' && !isSuper) return showToast('Solo el SUPERADMIN puede acceder a Usuarios y Permisos', 'error');
+
+            const activeCls = 'px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 bg-emerald-600 text-white shadow';
+            const inactiveCls = 'px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 text-slate-400 hover:text-white';
+
+            ['ingreso', 'lugares', 'admin', 'usuarios'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.add('hidden');
+            });
+
+            document.getElementById('tab-btn-ingreso').className = inactiveCls + (canIngreso ? '' : ' hidden');
+            document.getElementById('tab-btn-lugares').className = inactiveCls + (canLugares ? '' : ' hidden');
+            document.getElementById('tab-btn-admin').className = inactiveCls + (canAdmin ? '' : ' hidden');
+            document.getElementById('tab-btn-usuarios').className = inactiveCls + (isSuper ? '' : ' hidden');
+
+            document.getElementById(`tab-${tab}`).classList.remove('hidden');
+            document.getElementById(`tab-btn-${tab}`).className = activeCls;
+
+            if (tab === 'ingreso') renderMultiPlacesChecklist();
+            else if (tab === 'lugares') renderPlacesCatalogTable();
+            else if (tab === 'admin') updateAdminDashboard();
+            else if (tab === 'usuarios') renderUsersTable();
+        }
+
+        function handleNewUserRoleChange() {
+            const role = document.getElementById('new-user-role').value;
+            document.getElementById('new-user-ingreso-access').checked = role !== 'Jefatura';
+            document.getElementById('new-user-lugares-access').checked = role !== 'Jefatura';
+            document.getElementById('new-user-admin-access').checked = role === 'Jefatura';
+        }
+
+        function renderUsersTable() {
+            const tbody = document.getElementById('users-table-body');
+            tbody.innerHTML = users.map(u => {
+                const isSuper = u.role === 'SUPERADMIN';
+                const roleIcon = isSuper ? '👑' : (u.role === 'Jefatura' ? '👔' : '👷');
+                const permBadge = (field, label) => {
+                    const active = isSuper || !!u[field];
+                    return `
+                        <label class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition ${isSuper ? 'opacity-70 cursor-not-allowed' : ''} ${active ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-slate-900 border-slate-700 text-slate-400'}">
+                            <input type="checkbox" ${active ? 'checked' : ''} ${isSuper ? 'disabled' : ''}
+                                onchange="toggleUserPermission('${escapeHtml(u.username)}', '${field}')"
+                                class="rounded bg-slate-800 border-slate-600 text-emerald-500 focus:ring-emerald-500 w-3.5 h-3.5">
+                            <span>${label}</span>
+                        </label>`;
+                };
+                return `
+                    <tr class="hover:bg-slate-750/40">
+                        <td class="py-3 px-4 font-semibold text-white">
+                            <div class="flex items-center gap-2"><span>${roleIcon}</span><span>${escapeHtml(u.username)}</span></div>
+                            ${u.resetRequested ? `<span class="inline-block mt-1 px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-bold animate-pulse">🔑 Solicitó clave temporal</span>` : ''}
+                        </td>
+                        <td class="py-3 px-4 text-xs text-slate-300">
+                            ${escapeHtml(u.role)}
+                            ${u.role === 'Jefatura' ? `<div class="text-[10px] text-purple-300">Solo lectura</div>` : ''}
+                        </td>
+                        <td class="py-3 px-4">
+                            <div class="flex flex-wrap gap-1.5">
+                                ${permBadge('canAccessIngreso', 'Ingreso')}
+                                ${permBadge('canAccessLugares', 'Lugares')}
+                                ${permBadge('canAccessAdmin', 'Informe')}
+                            </div>
+                        </td>
+                        <td class="py-3 px-4 text-right whitespace-nowrap">
+                            ${!isSuper ? `
+                                <div class="inline-flex items-center gap-1.5">
+                                    <button onclick="assignTempPassword('${escapeHtml(u.username)}')" class="text-xs px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 font-semibold transition">🔑 Clave Temp</button>
+                                    <button onclick="deleteUser('${escapeHtml(u.username)}')" class="text-xs px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-400 font-semibold transition">Eliminar</button>
+                                </div>` : `<span class="text-[11px] text-amber-400 font-semibold">Superadmin</span>`}
+                        </td>
+                    </tr>`;
+            }).join('');
+        }
+
+        function assignTempPassword(username) {
+            const user = users.find(u => u.username === username);
+            if (!user) return;
+            const tempPass = 'Temp' + Math.floor(1000 + Math.random() * 9000);
+            user.password = tempPass;
+            user.mustChangePassword = true;
+            user.resetRequested = false;
+            saveUsers();
+            cloudSaveUser(user);
+            renderUsersTable();
+            openConfirmModal(
+                `Clave temporal asignada a ${username}`,
+                `Entrega esta clave temporal al usuario: ${tempPass} — Al iniciar sesión, el sistema le exigirá cambiarla por una nueva.`,
+                () => {}
+            );
+        }
+
+        function toggleUserPermission(username, field) {
+            const user = users.find(u => u.username === username);
+            if (!user || user.role === 'SUPERADMIN') return;
+            user[field] = !user[field];
+            saveUsers();
+            cloudSaveUser(user);
+            renderUsersTable();
+            const labels = { canAccessIngreso: 'Ingreso de Datos', canAccessLugares: 'Lugares / Programa', canAccessAdmin: 'Informe' };
+            showToast(`Permiso "${labels[field] || field}" para "${username}": ${user[field] ? 'HABILITADO' : 'REVOCADO'}`, 'info');
+        }
+
+        function handleCreateUser(e) {
+            e.preventDefault();
+            const username = document.getElementById('new-username').value.trim();
+            const password = document.getElementById('new-password').value;
+            const role = document.getElementById('new-user-role').value;
+            const canAccessIngreso = document.getElementById('new-user-ingreso-access').checked;
+            const canAccessLugares = document.getElementById('new-user-lugares-access').checked;
+            const canAccessAdmin = document.getElementById('new-user-admin-access').checked;
+
+            if (users.some(u => u.username.toLowerCase() === username.toLowerCase())) {
+                showToast('Ese nombre de usuario ya existe', 'error');
+                return;
+            }
+            const newUser = { username, password, role, canAccessIngreso, canAccessLugares, canAccessAdmin, isDefault: false, mustChangePassword: false, resetRequested: false };
+            users.push(newUser);
+            saveUsers();
+            cloudSaveUser(newUser);
+            renderUsersTable();
+            document.getElementById('create-user-form').reset();
+            handleNewUserRoleChange();
+            showToast(`Usuario "${username}" creado correctamente`, 'success');
+        }
+
+        function deleteUser(username) {
+            openConfirmModal('Eliminar usuario', `¿Deseas eliminar al usuario "${username}"?`, () => {
+                users = users.filter(u => u.username !== username);
+                saveUsers();
+                cloudDeleteUser(username);
+                renderUsersTable();
+                showToast(`Usuario "${username}" eliminado`, 'info');
+            });
+        }
+
+        function getShiftCombinedLabel(turno, grupo) { return `Grupo ${turno}${grupo} (Turno ${turno})`; }
+
+        function updateShiftLabel() {
+            const turno = document.getElementById('input-turno').value;
+            const grupo = document.getElementById('input-grupo').value;
+            const badge = document.getElementById('shift-preview-badge');
+            badge.innerHTML = `<span>🔄</span> ${getShiftCombinedLabel(turno, grupo)}`;
+            badge.className = grupo === '1'
+                ? 'px-3.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-2 h-[42px]'
+                : 'px-3.5 py-2.5 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-300 text-xs font-semibold flex items-center justify-center gap-2 h-[42px]';
+        }
+
+        function handleSaveRecord(e) {
+            e.preventDefault();
+            const editId = document.getElementById('edit-record-id').value;
+            const area = document.getElementById('input-area').value;
+            const anio = document.getElementById('input-anio').value;
+            const mes = document.getElementById('input-mes').value;
+            const turno = document.getElementById('input-turno').value;
+            const grupo = document.getElementById('input-grupo').value;
+            const estado = document.getElementById('input-estado').value;
+            const fecha = document.getElementById('input-fecha').value;
+            const obs = document.getElementById('input-obs').value.trim();
+
+            if (editId) {
+                const lugar = document.getElementById('input-lugar').value.trim();
+                if (!lugar) return showToast('Debe ingresar un lugar específico', 'error');
+                const idx = records.findIndex(r => r.id === editId);
+                if (idx !== -1) {
+                    records[idx] = { ...records[idx], area, lugar, anio, mes, turno, grupo, estado, fecha, obs };
+                    cloudSaveRecord(records[idx]);
+                    showToast('Registro actualizado correctamente', 'success');
+                }
+            } else {
+                const selectedPlaces = Array.from(document.querySelectorAll('.place-checkbox:checked')).map(cb => cb.value);
+                const extraPlace = document.getElementById('input-extra-place').value.trim();
+                if (extraPlace) selectedPlaces.push(extraPlace);
+                if (selectedPlaces.length === 0) return showToast('Seleccione al menos un lugar del catálogo o escriba uno adicional', 'error');
+
+                const timestamp = Date.now();
+                selectedPlaces.forEach((lugar, idx) => {
+                    const newRecord = {
+                        id: `REC-${timestamp}-${idx}-${Math.floor(Math.random() * 1000)}`,
+                        area, lugar, anio, mes, turno, grupo, estado, fecha, obs,
+                        createdBy: currentUser ? currentUser.username : 'sistema',
+                        createdAt: new Date().toISOString()
+                    };
+                    records.unshift(newRecord);
+                    cloudSaveRecord(newRecord);
+                });
+                showToast(selectedPlaces.length === 1 ? '1 reconocimiento registrado con éxito' : `Se registraron ${selectedPlaces.length} reconocimientos de una vez`, 'success');
+            }
+
+            saveRecords();
+            resetForm();
+            renderRecordsTable();
+            if (currentUser && currentUser.canAccessAdmin && !document.getElementById('tab-admin').classList.contains('hidden')) updateAdminDashboard();
+        }
+
+        function resetForm() {
+            document.getElementById('record-form').reset();
+            document.getElementById('edit-record-id').value = '';
+            document.getElementById('input-anio').value = '2026';
+            document.getElementById('form-title').innerHTML = '<span>➕</span> Nuevo Registro';
+            document.getElementById('submit-record-btn').innerHTML = '<span>💾</span> <span>Guardar Registro(s)</span>';
+            document.getElementById('cancel-edit-btn').classList.add('hidden');
+            document.getElementById('single-place-container').classList.add('hidden');
+            document.getElementById('multi-place-container').classList.remove('hidden');
+            updateShiftLabel();
+            renderMultiPlacesChecklist();
+        }
+
+        function editRecord(id) {
+            const rec = records.find(r => r.id === id);
+            if (!rec) return;
+            document.getElementById('edit-record-id').value = rec.id;
+            document.getElementById('input-area').value = rec.area;
+            document.getElementById('input-lugar').value = rec.lugar;
+            document.getElementById('input-anio').value = rec.anio;
+            document.getElementById('input-mes').value = rec.mes;
+            document.getElementById('input-turno').value = rec.turno;
+            document.getElementById('input-grupo').value = rec.grupo;
+            document.getElementById('input-estado').value = rec.estado;
+            document.getElementById('input-fecha').value = rec.fecha || '';
+            document.getElementById('input-obs').value = rec.obs || '';
+            document.getElementById('single-place-container').classList.remove('hidden');
+            document.getElementById('multi-place-container').classList.add('hidden');
+            document.getElementById('form-title').innerHTML = '<span>✏️</span> Editando Registro';
+            document.getElementById('submit-record-btn').innerHTML = '<span>🔄</span> <span>Actualizar Registro</span>';
+            document.getElementById('cancel-edit-btn').classList.remove('hidden');
+            updateShiftLabel();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function toggleRecordStatus(id) {
+            const rec = records.find(r => r.id === id);
+            if (!rec) return;
+            const order = ['Realizado', 'No Realizado', 'Pendiente'];
+            rec.estado = order[(order.indexOf(rec.estado) + 1) % order.length];
+            saveRecords();
+            cloudSaveRecord(rec);
+            renderRecordsTable(false);
+            if (currentUser && currentUser.canAccessAdmin && !document.getElementById('tab-admin').classList.contains('hidden')) updateAdminDashboard();
+            showToast(`Estado cambiado a: ${rec.estado}`, 'info');
+        }
+
+        function deleteRecord(id) {
+            openConfirmModal('Eliminar registro', '¿Estás seguro de que deseas eliminar este registro?', () => {
+                records = records.filter(r => r.id !== id);
+                saveRecords();
+                cloudDeleteRecord(id);
+                renderRecordsTable(false);
+                if (currentUser && currentUser.canAccessAdmin && !document.getElementById('tab-admin').classList.contains('hidden')) updateAdminDashboard();
+                showToast('Registro eliminado correctamente', 'info');
+            });
+        }
+
+        function renderRecordsTable(resetPage = true) {
+            if (resetPage) currentRecordsPage = 1;
+            const areaFilter = document.getElementById('filter-table-area').value;
+            const mesFilter = document.getElementById('filter-table-mes').value;
+            const estadoFilter = document.getElementById('filter-table-estado').value;
+            const searchFilter = document.getElementById('filter-table-search').value.trim().toLowerCase();
+
+            const filtered = records.filter(r => {
+                if (areaFilter !== 'Todas' && r.area !== areaFilter) return false;
+                if (mesFilter !== 'Todos' && r.mes !== mesFilter) return false;
+                if (estadoFilter !== 'Todos' && r.estado !== estadoFilter) return false;
+                if (searchFilter && !`${r.lugar} ${r.area} ${r.obs || ''}`.toLowerCase().includes(searchFilter)) return false;
+                return true;
+            });
+
+            document.getElementById('records-count-badge').textContent = filtered.length;
+            const tbody = document.getElementById('records-table-body');
+            const emptyState = document.getElementById('table-empty-state');
+            const paginationEl = document.getElementById('records-pagination');
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                paginationEl.classList.add('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            const totalPages = Math.max(1, Math.ceil(filtered.length / RECORDS_PER_PAGE));
+            if (currentRecordsPage > totalPages) currentRecordsPage = totalPages;
+            const startIdx = (currentRecordsPage - 1) * RECORDS_PER_PAGE;
+            const endIdx = Math.min(startIdx + RECORDS_PER_PAGE, filtered.length);
+            const paginated = filtered.slice(startIdx, endIdx);
+
+            paginationEl.classList.remove('hidden');
+            document.getElementById('pagination-info').textContent = `Mostrando ${startIdx + 1} - ${endIdx} de ${filtered.length} registros`;
+            document.getElementById('pagination-current').textContent = `Página ${currentRecordsPage} de ${totalPages}`;
+            document.getElementById('page-prev-btn').disabled = currentRecordsPage === 1;
+            document.getElementById('page-next-btn').disabled = currentRecordsPage === totalPages;
+
+            const statusStyles = {
+                'Realizado': 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+                'No Realizado': 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+                'Pendiente': 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+            };
+            const statusIcons = { 'Realizado': '✅', 'No Realizado': '❌', 'Pendiente': '⏳' };
+
+            tbody.innerHTML = paginated.map(r => `
+                <tr class="hover:bg-slate-750/60 transition">
+                    <td class="py-3 px-4 whitespace-nowrap font-semibold text-white"><span class="inline-flex items-center gap-1.5">${AREA_ICONS[r.area] || '📍'} ${escapeHtml(r.area)}</span></td>
+                    <td class="py-3 px-4"><div class="font-medium text-slate-100">${escapeHtml(r.lugar)}</div>${r.obs ? `<div class="text-[11px] text-slate-400 truncate max-w-xs">${escapeHtml(r.obs)}</div>` : ''}</td>
+                    <td class="py-3 px-4 whitespace-nowrap"><div class="text-slate-200 font-medium">${escapeHtml(r.mes)} ${escapeHtml(r.anio)}</div>${r.fecha ? `<div class="text-[11px] text-slate-400 font-mono">${escapeHtml(r.fecha)}</div>` : ''}</td>
+                    <td class="py-3 px-4 whitespace-nowrap"><span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs font-semibold text-slate-200"><span>🔄</span> Grupo ${escapeHtml(r.turno)}${escapeHtml(r.grupo)}</span></td>
+                    <td class="py-3 px-4 whitespace-nowrap">
+                        <button onclick="${currentUser && currentUser.role === 'Jefatura' ? '' : `toggleRecordStatus('${r.id}')`}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-bold transition ${currentUser && currentUser.role === 'Jefatura' ? 'cursor-default opacity-90' : 'hover:brightness-110'} ${statusStyles[r.estado] || statusStyles['Pendiente']}">
+                            <span>${statusIcons[r.estado] || '⏳'}</span> ${escapeHtml(r.estado)}
+                        </button>
+                    </td>
+                    <td class="py-3 px-4 text-right whitespace-nowrap">
+                        ${currentUser && currentUser.role === 'Jefatura' ? `<span class="text-[11px] text-slate-500">Solo lectura</span>` : `
+                            <div class="inline-flex items-center gap-1.5">
+                                <button onclick="editRecord('${r.id}')" class="p-2 rounded-lg bg-slate-700/70 hover:bg-sky-500/20 text-slate-300 hover:text-sky-300 transition text-xs">✏️</button>
+                                <button onclick="deleteRecord('${r.id}')" class="p-2 rounded-lg bg-slate-700/70 hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 transition text-xs">🗑️</button>
+                            </div>`}
+                    </td>
+                </tr>`).join('');
+        }
+
+        function changeRecordsPage(delta) { currentRecordsPage += delta; renderRecordsTable(false); }
+
+        function renderMultiPlacesChecklist() {
+            const area = document.getElementById('input-area').value;
+            const grid = document.getElementById('multi-places-grid');
+            const subtitle = document.getElementById('multi-place-subtitle');
+            const searchInput = document.getElementById('multi-places-search');
+            if (searchInput) searchInput.value = '';
+            const areaPlaces = places.filter(p => p.area === area);
+            subtitle.textContent = `Mostrando ${areaPlaces.length} lugar(es) programados para ${area}.`;
+
+            if (areaPlaces.length === 0) {
+                grid.innerHTML = `<div class="sm:col-span-2 lg:col-span-3 text-center py-6 px-4 rounded-xl bg-slate-800/60 border border-dashed border-slate-700"><p class="text-xs text-slate-400">No hay lugares registrados para <strong>${area}</strong>.</p></div>`;
+                updateSelectedPlacesCount();
+                return;
+            }
+            grid.innerHTML = areaPlaces.map(p => `
+                <label data-place-text="${escapeHtml((p.name + ' ' + (p.desc || '')).toLowerCase())}"
+                    class="place-item-label flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-800 hover:bg-slate-750 border border-slate-700 hover:border-emerald-500/50 cursor-pointer transition select-none">
+                    <input type="checkbox" value="${escapeHtml(p.name)}" onchange="updateSelectedPlacesCount()" class="place-checkbox mt-0.5 w-4 h-4 rounded bg-slate-900 border-slate-600 text-emerald-500 focus:ring-emerald-500">
+                    <div class="flex-1 min-w-0">
+                        <div class="text-xs font-semibold text-white truncate">${escapeHtml(p.name)}</div>
+                        ${p.desc ? `<div class="text-[10px] text-slate-400 truncate">${escapeHtml(p.desc)}</div>` : ''}
+                    </div>
+                </label>`).join('');
+            updateSelectedPlacesCount();
+        }
+
+        function filterMultiPlacesList() {
+            const term = document.getElementById('multi-places-search').value.trim().toLowerCase();
+            document.querySelectorAll('.place-item-label').forEach(label => {
+                label.classList.toggle('hidden', !(!term || (label.getAttribute('data-place-text') || '').includes(term)));
+            });
+        }
+
+        function togglePlacesPanel() {
+            isPlacesPanelCollapsed = !isPlacesPanelCollapsed;
+            document.getElementById('multi-places-collapsible').classList.toggle('hidden', isPlacesPanelCollapsed);
+            document.getElementById('toggle-places-panel-btn').innerHTML = isPlacesPanelCollapsed ? '🔽 Expandir' : '🔼 Contraer';
+        }
+
+        function toggleAllPlaceCheckboxes(checked) {
+            document.querySelectorAll('.place-item-label:not(.hidden) .place-checkbox').forEach(cb => { cb.checked = checked; });
+            updateSelectedPlacesCount();
+        }
+
+        function updateSelectedPlacesCount() {
+            const count = document.querySelectorAll('.place-checkbox:checked').length;
+            document.getElementById('selected-places-count').textContent = `${count} seleccionado${count === 1 ? '' : 's'}`;
+        }
+
+        function handleSavePlace(e) {
+            e.preventDefault();
+            if (!currentUser || !currentUser.canAccessAdmin) return showToast('No tienes permisos para modificar el catálogo', 'error');
+            const editId = document.getElementById('edit-place-id').value;
+            const area = document.getElementById('place-area').value;
+            const name = document.getElementById('place-name').value.trim();
+            const metaMensual = Math.max(1, parseInt(document.getElementById('place-meta').value, 10) || 1);
+            const desc = document.getElementById('place-desc').value.trim();
+            if (!name) return showToast('Debe ingresar un nombre para el lugar', 'error');
+
+            if (editId) {
+                const idx = places.findIndex(p => p.id === editId);
+                if (idx !== -1) {
+                    places[idx] = { ...places[idx], area, name, metaMensual, desc };
+                    cloudSavePlace(places[idx]);
+                    showToast('Lugar actualizado correctamente', 'success');
+                }
+            } else {
+                const newPlace = { id: 'PL-' + Date.now() + '-' + Math.floor(Math.random() * 1000), area, name, metaMensual, desc };
+                places.unshift(newPlace);
+                cloudSavePlace(newPlace);
+                showToast('Lugar agregado al programa', 'success');
+            }
+            savePlaces();
+            resetPlaceForm();
+            renderPlacesCatalogTable();
+            renderMultiPlacesChecklist();
+        }
+
+        function resetPlaceForm() {
+            document.getElementById('place-form').reset();
+            document.getElementById('edit-place-id').value = '';
+            document.getElementById('place-meta').value = '1';
+            document.getElementById('place-form-title').innerHTML = '<span>➕</span> Agregar Nuevo Lugar al Programa';
+            document.getElementById('submit-place-btn').innerHTML = '<span>💾</span> <span>Guardar Lugar</span>';
+            document.getElementById('cancel-place-edit-btn').classList.add('hidden');
+        }
+
+        function editPlace(id) {
+            if (!currentUser || !currentUser.canAccessAdmin) return;
+            const p = places.find(item => item.id === id);
+            if (!p) return;
+            document.getElementById('edit-place-id').value = p.id;
+            document.getElementById('place-area').value = p.area;
+            document.getElementById('place-name').value = p.name;
+            document.getElementById('place-meta').value = p.metaMensual || 1;
+            document.getElementById('place-desc').value = p.desc || '';
+            document.getElementById('place-form-title').innerHTML = '<span>✏️</span> Editando Lugar';
+            document.getElementById('submit-place-btn').innerHTML = '<span>🔄</span> <span>Actualizar Lugar</span>';
+            document.getElementById('cancel-place-edit-btn').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function deletePlace(id) {
+            if (!currentUser || !currentUser.canAccessAdmin) return;
+            openConfirmModal('Eliminar lugar', '¿Estás seguro de que deseas eliminar este lugar del catálogo?', () => {
+                places = places.filter(p => p.id !== id);
+                savePlaces();
+                cloudDeletePlace(id);
+                renderPlacesCatalogTable();
+                renderMultiPlacesChecklist();
+                showToast('Lugar eliminado del catálogo', 'info');
+            });
+        }
+
+        function renderPlacesCatalogTable() {
+            const areaFilter = document.getElementById('filter-places-area').value;
+            const filtered = places.filter(p => areaFilter === 'Todas' || p.area === areaFilter);
+            document.getElementById('places-count-badge').textContent = filtered.length;
+            const tbody = document.getElementById('places-table-body');
+            const canEdit = currentUser && currentUser.role !== 'Jefatura' && (currentUser.role === 'SUPERADMIN' || currentUser.canAccessAdmin);
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400 text-xs">No hay lugares registrados para este filtro.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = filtered.map(p => `
+                <tr class="hover:bg-slate-750/60 transition">
+                    <td class="py-3 px-4 whitespace-nowrap font-semibold text-white"><span class="inline-flex items-center gap-1.5">${AREA_ICONS[p.area] || '📍'} ${escapeHtml(p.area)}</span></td>
+                    <td class="py-3 px-4 font-medium text-slate-100">${escapeHtml(p.name)}</td>
+                    <td class="py-3 px-4 text-center"><span class="px-2.5 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-xs font-bold text-sky-300">${p.metaMensual || 1} / mes</span></td>
+                    <td class="py-3 px-4 text-xs text-slate-400">${escapeHtml(p.desc || '—')}</td>
+                    <td class="py-3 px-4 text-right whitespace-nowrap">
+                        ${canEdit ? `<div class="inline-flex items-center gap-1.5">
+                            <button onclick="editPlace('${p.id}')" class="p-2 rounded-lg bg-slate-700/70 hover:bg-sky-500/20 text-slate-300 hover:text-sky-300 transition text-xs">✏️</button>
+                            <button onclick="deletePlace('${p.id}')" class="p-2 rounded-lg bg-slate-700/70 hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 transition text-xs">🗑️</button>
+                        </div>` : `<span class="text-[11px] text-slate-500">Solo lectura</span>`}
+                    </td>
+                </tr>`).join('');
+        }
+
+        function initMonthButtons() {
+            const container = document.getElementById('admin-months-selector');
+            if (!container) return;
+            container.innerHTML = MONTHS.map(m => `
+                <button type="button" onclick="toggleMonth('${m}')" data-month="${m}"
+                    class="month-filter-btn px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition ${selectedMonths.includes(m) ? 'bg-emerald-600/25 border-emerald-500/50 text-emerald-300' : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-white'}">
+                    ${m.slice(0, 3)}
+                </button>`).join('');
+        }
+
+        function toggleMonth(month) {
+            selectedMonths = selectedMonths.includes(month) ? selectedMonths.filter(m => m !== month) : [...selectedMonths, month];
+            initMonthButtons();
+            updateAdminDashboard();
+        }
+
+        function selectAllMonths(selectAll) {
+            selectedMonths = selectAll ? [...MONTHS] : [];
+            initMonthButtons();
+            updateAdminDashboard();
+        }
+
+        function updateAdminDashboard() {
+            const yearFilter = document.getElementById('admin-filter-year')?.value || 'Todos';
+            const areaFilter = document.getElementById('admin-filter-area')?.value || 'Todas';
+            const filtered = records.filter(r => {
+                if (yearFilter !== 'Todos' && String(r.anio) !== String(yearFilter)) return false;
+                if (areaFilter !== 'Todas' && r.area !== areaFilter) return false;
+                return selectedMonths.includes(r.mes);
+            });
+
+            const total = filtered.length;
+            const realizados = filtered.filter(r => r.estado === 'Realizado').length;
+            const noRealizados = filtered.filter(r => r.estado === 'No Realizado').length;
+            const pendientes = filtered.filter(r => r.estado === 'Pendiente').length;
+            const pct = total > 0 ? Math.round((realizados / total) * 100) : 0;
+
+            document.getElementById('kpi-total').textContent = total;
+            document.getElementById('kpi-realizados').textContent = realizados;
+            document.getElementById('kpi-no-realizados').textContent = noRealizados;
+            document.getElementById('kpi-pendientes-text').textContent = `${pendientes} pendientes`;
+            document.getElementById('kpi-cumplimiento').textContent = `${pct}%`;
+            document.getElementById('kpi-progress-bar').style.width = `${pct}%`;
+
+            const activeMonths = MONTHS.filter(m => selectedMonths.includes(m));
+            const ctxMensual = document.getElementById('chart-mensual');
+            if (ctxMensual && typeof Chart !== 'undefined') {
+                if (chartMensual) chartMensual.destroy();
+                chartMensual = new Chart(ctxMensual, {
+                    type: 'bar',
+                    data: {
+                        labels: activeMonths,
+                        datasets: [
+                            { label: 'Realizado', data: activeMonths.map(m => filtered.filter(r => r.mes === m && r.estado === 'Realizado').length), backgroundColor: '#10b981', borderRadius: 6 },
+                            { label: 'No Realizado', data: activeMonths.map(m => filtered.filter(r => r.mes === m && r.estado === 'No Realizado').length), backgroundColor: '#f43f5e', borderRadius: 6 },
+                            { label: 'Pendiente', data: activeMonths.map(m => filtered.filter(r => r.mes === m && r.estado === 'Pendiente').length), backgroundColor: '#f59e0b', borderRadius: 6 }
+                        ]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { x: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } }, y: { beginAtZero: true, ticks: { color: '#94a3b8', precision: 0 }, grid: { color: '#1e293b' } } }, plugins: { legend: { labels: { color: '#cbd5e1' } } } }
+                });
+            }
+
+            const shiftKeys = ['A1', 'A2', 'B1', 'B2'];
+            const ctxTurnos = document.getElementById('chart-turnos');
+            if (ctxTurnos && typeof Chart !== 'undefined') {
+                if (chartTurnos) chartTurnos.destroy();
+                chartTurnos = new Chart(ctxTurnos, {
+                    type: 'bar',
+                    data: {
+                        labels: shiftKeys,
+                        datasets: [
+                            { label: 'Realizado', data: shiftKeys.map(k => filtered.filter(r => `${r.turno}${r.grupo}` === k && r.estado === 'Realizado').length), backgroundColor: '#10b981', borderRadius: 6 },
+                            { label: 'No Realizado', data: shiftKeys.map(k => filtered.filter(r => `${r.turno}${r.grupo}` === k && r.estado === 'No Realizado').length), backgroundColor: '#f43f5e', borderRadius: 6 }
+                        ]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { x: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } }, y: { beginAtZero: true, ticks: { color: '#94a3b8', precision: 0 }, grid: { color: '#1e293b' } } }, plugins: { legend: { labels: { color: '#cbd5e1' } } } }
+                });
+            }
+
+            const ctxAreas = document.getElementById('chart-areas');
+            if (ctxAreas && typeof Chart !== 'undefined') {
+                if (chartAreas) chartAreas.destroy();
+                chartAreas = new Chart(ctxAreas, {
+                    type: 'doughnut',
+                    data: { labels: AREAS, datasets: [{ data: AREAS.map(a => filtered.filter(r => r.area === a).length), backgroundColor: ['#10b981', '#0ea5e9', '#8b5cf6', '#f59e0b', '#f43f5e'], borderColor: '#1e293b', borderWidth: 2 }] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1' } } } }
+                });
+            }
+
+            const tbody = document.getElementById('admin-summary-table-body');
+            if (activeMonths.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-400">Seleccione al menos un mes para visualizar la matriz.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = activeMonths.map(m => {
+                const mRecs = filtered.filter(r => r.mes === m);
+                const cell = (k) => {
+                    const sub = mRecs.filter(r => `${r.turno}${r.grupo}` === k);
+                    if (sub.length === 0) return '<span class="text-slate-600">—</span>';
+                    const ok = sub.filter(r => r.estado === 'Realizado').length;
+                    return `<span class="font-semibold ${ok === sub.length ? 'text-emerald-400' : 'text-amber-300'}">${ok}/${sub.length}</span>`;
+                };
+                const mOk = mRecs.filter(r => r.estado === 'Realizado').length;
+                const mPct = mRecs.length > 0 ? Math.round((mOk / mRecs.length) * 100) : 0;
+                return `<tr class="hover:bg-slate-750/40">
+                    <td class="py-2.5 px-4 font-semibold text-white">${m}</td>
+                    <td class="py-2.5 px-4 text-center">${cell('A1')}</td>
+                    <td class="py-2.5 px-4 text-center">${cell('A2')}</td>
+                    <td class="py-2.5 px-4 text-center">${cell('B1')}</td>
+                    <td class="py-2.5 px-4 text-center">${cell('B2')}</td>
+                    <td class="py-2.5 px-4 text-center font-bold text-slate-200">${mOk}/${mRecs.length}</td>
+                    <td class="py-2.5 px-4 text-right font-bold ${mPct >= 80 ? 'text-emerald-400' : mPct >= 50 ? 'text-amber-400' : 'text-rose-400'}">${mPct}%</td>
+                </tr>`;
+            }).join('');
+        }
+
+        function exportToCSV() {
+            if (records.length === 0) return showToast('No hay registros para exportar', 'info');
+            const headers = ['ID', 'Area', 'Lugar', 'Anio', 'Mes', 'Fecha', 'Turno', 'Grupo', 'Estado', 'Observaciones'];
+            const rows = records.map(r => [r.id, r.area, r.lugar, r.anio, r.mes, r.fecha || '', r.turno, r.grupo, r.estado, (r.obs || '').replace(/"/g, '""')].map(v => `"${v}"`).join(','));
+            const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `programa_reconocimiento_${new Date().toISOString().slice(0,10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Archivo CSV exportado correctamente', 'success');
+        }
+
+        function importFromCSV(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const lines = e.target.result.split(/\r?\n/).filter(l => l.trim());
+                let imported = 0;
+                for (let i = 1; i < lines.length; i++) {
+                    const cols = lines[i].split(',').map(c => c.replace(/^"|"$/g, '').trim());
+                    if (cols.length >= 9) {
+                        const rec = {
+                            id: cols[0] || `REC-IMP-${Date.now()}-${i}`,
+                            area: cols[1] || 'Mina',
+                            lugar: cols[2] || 'Sin nombre',
+                            anio: cols[3] || '2026',
+                            mes: cols[4] || 'Enero',
+                            fecha: cols[5] || '',
+                            turno: cols[6] || 'A',
+                            grupo: cols[7] || '1',
+                            estado: cols[8] || 'Pendiente',
+                            obs: cols[9] || '',
+                            createdAt: new Date().toISOString()
+                        };
+                        records.unshift(rec);
+                        cloudSaveRecord(rec);
+                        imported++;
+                    }
+                }
+                saveRecords();
+                renderRecordsTable();
+                showToast(`Se importaron ${imported} registros desde CSV`, 'success');
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = { success: 'bg-emerald-900/90 border-emerald-500/60 text-emerald-100', error: 'bg-rose-900/90 border-rose-500/60 text-rose-100', info: 'bg-slate-800/95 border-slate-600 text-slate-100' };
+            const icons = { success: '✅', error: '⚠️', info: 'ℹ️' };
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-2xl text-xs font-semibold fade-in ${colors[type] || colors.info}`;
+            toast.innerHTML = `<span>${icons[type] || 'ℹ️'}</span><span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0'; toast.style.transform = 'translateY(-6px)'; toast.style.transition = 'all 0.25s ease'; setTimeout(() => toast.remove(), 250); }, 3200);
+        }
+
+        function openConfirmModal(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            const okBtn = document.getElementById('confirm-ok-btn');
+            const cancelBtn = document.getElementById('confirm-cancel-btn');
+            const cleanup = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); okBtn.onclick = null; cancelBtn.onclick = null; };
+            okBtn.onclick = () => { cleanup(); onConfirm(); };
+            cancelBtn.onclick = cleanup;
+        }
+
+        function escapeHtml(text) {
+            return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>
