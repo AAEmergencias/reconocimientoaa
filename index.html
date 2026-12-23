@@ -357,6 +357,17 @@
                             </select>
                         </div>
 
+                        <div>
+                            <label for="input-servicio-medico" class="block text-xs font-semibold text-slate-300 mb-1.5">Servicio Médico</label>
+                            <select id="input-servicio-medico"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="No asiste">No asiste</option>
+                                <option value="220">🏥 220</option>
+                                <option value="PC">🏥 PC</option>
+                                <option value="Tórtolas">🏥 Tórtolas</option>
+                            </select>
+                        </div>
+
                         <!-- Selección Múltiple de Lugares -->
                         <div id="multi-place-container" class="sm:col-span-2 lg:col-span-4 bg-slate-900/70 border border-slate-700 rounded-2xl p-4 space-y-3">
                             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -731,6 +742,30 @@
                             <canvas id="chart-areas"></canvas>
                         </div>
                     </div>
+
+                    <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5 shadow-xl">
+                        <div class="mb-4">
+                            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                <span>🏥</span> Asistencia Servicio Médico (Distribución)
+                            </h3>
+                            <p class="text-xs text-slate-400">Participación de 220, PC y Tórtolas en los reconocimientos</p>
+                        </div>
+                        <div class="relative h-72 w-full flex items-center justify-center">
+                            <canvas id="chart-sm-dist"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5 shadow-xl">
+                        <div class="mb-4">
+                            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                <span>🚑</span> Cumplimiento por Servicio Médico
+                            </h3>
+                            <p class="text-xs text-slate-400">Realizados vs No Realizados por cada unidad (220, PC, Tórtolas)</p>
+                        </div>
+                        <div class="relative h-72 w-full">
+                            <canvas id="chart-sm-estado"></canvas>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Matriz -->
@@ -854,13 +889,12 @@
         const firebaseConfig = typeof __firebase_config !== 'undefined'
             ? JSON.parse(__firebase_config)
             : {
-                // Reemplaza estos valores por los de tu proyecto en Firebase Console para GitHub Pages
-             apiKey: "AIzaSyAuTXhCt7Hs29AU7pe_1nSK72C5QZtMa9k",
-            authDomain: "programa-reconocimiento.firebaseapp.com",
-            projectId: "programa-reconocimiento",
-            storageBucket: "programa-reconocimiento.firebasestorage.app",
-            messagingSenderId: "917552112590",
-            appId: "1:917552112590:web:edf95095d803768cf4819f"
+                apiKey: "AIzaSyAuTXhCt7Hs29AU7pe_1nSK72C5QZtMa9k",
+                authDomain: "programa-reconocimiento.firebaseapp.com",
+                projectId: "programa-reconocimiento",
+                storageBucket: "programa-reconocimiento.firebasestorage.app",
+                messagingSenderId: "917552112590",
+                appId: "1:917552112590:web:edf95095d803768cf4819f"
             };
 
         const setSyncStatus = (text, ok = true) => {
@@ -973,6 +1007,7 @@
             'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
         ];
         const AREAS = ['Mina', 'Bronces', 'Tórtolas', 'Ermita', 'STP'];
+        const SERVICIOS_MEDICOS = ['220', 'PC', 'Tórtolas'];
         const AREA_ICONS = {
             'Mina': '⛏️',
             'Bronces': '🏗️',
@@ -998,6 +1033,8 @@
         let chartMensual = null;
         let chartTurnos = null;
         let chartAreas = null;
+        let chartSmDist = null;
+        let chartSmEstado = null;
 
         document.addEventListener('DOMContentLoaded', () => {
             initStorage();
@@ -1394,6 +1431,7 @@
             const turno = document.getElementById('input-turno').value;
             const grupo = document.getElementById('input-grupo').value;
             const estado = document.getElementById('input-estado').value;
+            const servicioMedico = document.getElementById('input-servicio-medico').value;
             const fecha = document.getElementById('input-fecha').value;
             const obs = document.getElementById('input-obs').value.trim();
 
@@ -1402,7 +1440,7 @@
                 if (!lugar) return showToast('Debe ingresar un lugar específico', 'error');
                 const idx = records.findIndex(r => r.id === editId);
                 if (idx !== -1) {
-                    records[idx] = { ...records[idx], area, lugar, anio, mes, turno, grupo, estado, fecha, obs };
+                    records[idx] = { ...records[idx], area, lugar, anio, mes, turno, grupo, estado, servicioMedico, fecha, obs };
                     cloudSaveRecord(records[idx]);
                     showToast('Registro actualizado correctamente', 'success');
                 }
@@ -1416,7 +1454,7 @@
                 selectedPlaces.forEach((lugar, idx) => {
                     const newRecord = {
                         id: `REC-${timestamp}-${idx}-${Math.floor(Math.random() * 1000)}`,
-                        area, lugar, anio, mes, turno, grupo, estado, fecha, obs,
+                        area, lugar, anio, mes, turno, grupo, estado, servicioMedico, fecha, obs,
                         createdBy: currentUser ? currentUser.username : 'sistema',
                         createdAt: new Date().toISOString()
                     };
@@ -1456,6 +1494,7 @@
             document.getElementById('input-turno').value = rec.turno;
             document.getElementById('input-grupo').value = rec.grupo;
             document.getElementById('input-estado').value = rec.estado;
+            document.getElementById('input-servicio-medico').value = rec.servicioMedico || 'No asiste';
             document.getElementById('input-fecha').value = rec.fecha || '';
             document.getElementById('input-obs').value = rec.obs || '';
             document.getElementById('single-place-container').classList.remove('hidden');
@@ -1539,7 +1578,10 @@
 
             tbody.innerHTML = paginated.map(r => `
                 <tr class="hover:bg-slate-750/60 transition">
-                    <td class="py-3 px-4 whitespace-nowrap font-semibold text-white"><span class="inline-flex items-center gap-1.5">${AREA_ICONS[r.area] || '📍'} ${escapeHtml(r.area)}</span></td>
+                    <td class="py-3 px-4 whitespace-nowrap font-semibold text-white">
+                        <span class="inline-flex items-center gap-1.5">${AREA_ICONS[r.area] || '📍'} ${escapeHtml(r.area)}</span>
+                        ${r.servicioMedico && r.servicioMedico !== 'No asiste' ? `<div class="text-[10px] text-rose-300 font-semibold mt-0.5">🏥 SM: ${escapeHtml(r.servicioMedico)}</div>` : ''}
+                    </td>
                     <td class="py-3 px-4"><div class="font-medium text-slate-100">${escapeHtml(r.lugar)}</div>${r.obs ? `<div class="text-[11px] text-slate-400 truncate max-w-xs">${escapeHtml(r.obs)}</div>` : ''}</td>
                     <td class="py-3 px-4 whitespace-nowrap"><div class="text-slate-200 font-medium">${escapeHtml(r.mes)} ${escapeHtml(r.anio)}</div>${r.fecha ? `<div class="text-[11px] text-slate-400 font-mono">${escapeHtml(r.fecha)}</div>` : ''}</td>
                     <td class="py-3 px-4 whitespace-nowrap"><span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs font-semibold text-slate-200"><span>🔄</span> Grupo ${escapeHtml(r.turno)}${escapeHtml(r.grupo)}</span></td>
@@ -1788,6 +1830,43 @@
                 });
             }
 
+            const ctxSmDist = document.getElementById('chart-sm-dist');
+            if (ctxSmDist && typeof Chart !== 'undefined') {
+                if (chartSmDist) chartSmDist.destroy();
+                chartSmDist = new Chart(ctxSmDist, {
+                    type: 'doughnut',
+                    data: {
+                        labels: [...SERVICIOS_MEDICOS, 'No asiste'],
+                        datasets: [{
+                            data: [
+                                ...SERVICIOS_MEDICOS.map(sm => filtered.filter(r => r.servicioMedico === sm).length),
+                                filtered.filter(r => !r.servicioMedico || r.servicioMedico === 'No asiste').length
+                            ],
+                            backgroundColor: ['#f43f5e', '#38bdf8', '#a855f7', '#475569'],
+                            borderColor: '#1e293b',
+                            borderWidth: 2
+                        }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1' } } } }
+                });
+            }
+
+            const ctxSmEstado = document.getElementById('chart-sm-estado');
+            if (ctxSmEstado && typeof Chart !== 'undefined') {
+                if (chartSmEstado) chartSmEstado.destroy();
+                chartSmEstado = new Chart(ctxSmEstado, {
+                    type: 'bar',
+                    data: {
+                        labels: SERVICIOS_MEDICOS,
+                        datasets: [
+                            { label: 'Realizado', data: SERVICIOS_MEDICOS.map(sm => filtered.filter(r => r.servicioMedico === sm && r.estado === 'Realizado').length), backgroundColor: '#10b981', borderRadius: 6 },
+                            { label: 'No Realizado', data: SERVICIOS_MEDICOS.map(sm => filtered.filter(r => r.servicioMedico === sm && r.estado === 'No Realizado').length), backgroundColor: '#f43f5e', borderRadius: 6 }
+                        ]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { x: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } }, y: { beginAtZero: true, ticks: { color: '#94a3b8', precision: 0 }, grid: { color: '#1e293b' } } }, plugins: { legend: { labels: { color: '#cbd5e1' } } } }
+                });
+            }
+
             const tbody = document.getElementById('admin-summary-table-body');
             if (activeMonths.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-400">Seleccione al menos un mes para visualizar la matriz.</td></tr>`;
@@ -1817,8 +1896,8 @@
 
         function exportToCSV() {
             if (records.length === 0) return showToast('No hay registros para exportar', 'info');
-            const headers = ['ID', 'Area', 'Lugar', 'Anio', 'Mes', 'Fecha', 'Turno', 'Grupo', 'Estado', 'Observaciones'];
-            const rows = records.map(r => [r.id, r.area, r.lugar, r.anio, r.mes, r.fecha || '', r.turno, r.grupo, r.estado, (r.obs || '').replace(/"/g, '""')].map(v => `"${v}"`).join(','));
+            const headers = ['ID', 'Area', 'Lugar', 'Anio', 'Mes', 'Fecha', 'Turno', 'Grupo', 'Estado', 'ServicioMedico', 'Observaciones'];
+            const rows = records.map(r => [r.id, r.area, r.lugar, r.anio, r.mes, r.fecha || '', r.turno, r.grupo, r.estado, r.servicioMedico || 'No asiste', (r.obs || '').replace(/"/g, '""')].map(v => `"${v}"`).join(','));
             const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -1849,7 +1928,8 @@
                             turno: cols[6] || 'A',
                             grupo: cols[7] || '1',
                             estado: cols[8] || 'Pendiente',
-                            obs: cols[9] || '',
+                            servicioMedico: cols.length >= 11 ? (cols[9] || 'No asiste') : 'No asiste',
+                            obs: cols.length >= 11 ? (cols[10] || '') : (cols[9] || ''),
                             createdAt: new Date().toISOString()
                         };
                         records.unshift(rec);
